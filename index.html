@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2226">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>مراس لقطع الغيار</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#e9e7e2;--card:#fbfaf8;--ink:#1d2226;--mute:#6b7177;--line:#d3d0c9;--accent:#f2b705;--on-accent:#1d2226;--bar:#1d2226;--bar-ink:#f4f2ee;--due:#b3412b;--ok:#2f7a4d}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--card:#1f2327;--ink:#eeece8;--mute:#9aa0a6;--line:#343a40;--bar:#0e1012;--due:#e0735c;--ok:#5fbf86}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',Tahoma,Arial,sans-serif;line-height:1.6;padding-top:env(safe-area-inset-top,0px)}
+.app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:90px}
+header{background:var(--bar);color:var(--bar-ink);padding:18px 18px 22px;border-bottom:6px solid var(--accent)}
+header h1{margin:0;font-size:22px;font-weight:800}
+header p{margin:2px 0 0;font-size:14px;opacity:.8}
+main{padding:16px}
+h2{font-size:17px;margin:0 0 12px;font-weight:800}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;margin-bottom:6px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;padding:4px 14px;border-radius:99px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.mute{color:var(--mute);font-size:13px}
+.price{font-weight:800;white-space:nowrap}.part{font-weight:600}
+.bal{background:var(--bar);color:var(--bar-ink);border-radius:8px;padding:18px;margin-bottom:14px;border-inline-start:6px solid var(--accent)}
+.bal .n{font-size:32px;font-weight:800;line-height:1.2}.bal .mute{color:#b9bdc2}
+.debit{color:var(--due)}.credit{color:var(--ok)}
+.eq-head{width:100%;background:none;border:0;font:inherit;color:inherit;text-align:start;padding:0;cursor:pointer}
+.eq-parts{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.eq-parts .row{padding:5px 0}
+.bar{height:8px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+nav{position:fixed;bottom:0;inset-inline:0;background:var(--bar);display:none;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{display:flex;width:100%;max-width:480px}
+nav button{flex:1;background:none;border:0;color:var(--bar-ink);opacity:.6;font:inherit;font-size:14px;padding:14px 4px;cursor:pointer;border-top:3px solid transparent}
+nav button[aria-selected=true]{opacity:1;border-top-color:var(--accent);font-weight:800}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.login label{display:block;font-size:14px;margin-bottom:12px}
+.login input,.login select{display:block;width:100%;margin-top:4px;padding:10px 12px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.btn{width:100%;background:var(--accent);color:var(--on-accent);border:0;border-radius:6px;padding:11px;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:wait}
+.err{color:var(--due);font-size:14px;margin:0 0 10px}.ok{color:var(--ok);font-size:14px;margin:0 0 10px}
+.out{background:none;border:1px solid #6b7177;color:var(--bar-ink);font:inherit;font-size:12px;border-radius:99px;padding:0 10px;margin-inline-start:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>مراس لقطع الغيار</h1><p id="who"></p></header>
+<main id="view"></main>
+</div>
+<nav id="nav"><div role="tablist" id="tabs"></div></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
+<script>
+// ===== الإعداد: ضع بيانات مشروعك من Supabase (Project Settings > API) =====
+const SUPABASE_URL='https://hpzydpfascvkxehissuj.supabase.co';
+const SUPABASE_KEY='sb_publishable_46kDSWc6fkXyrXb683z72g_OTN5KoWs'; // المفتاح العام (publishable) فقط، لا تضع المفتاح السري أبدًا
+// =========================================================================
+
+const $=id=>document.getElementById(id);
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=n=>Number(n).toLocaleString('ar-EG');
+const money=n=>f(n)+' ر.س';
+const dt=d=>new Date(d+'T00:00:00').toLocaleDateString('ar-EG',{day:'numeric',month:'long'});
+const nd=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫','.');
+const today=()=>new Date().toISOString().slice(0,10);
+const bad=t=>'<p class="err" role="alert">'+h(t)+'</p>';
+const good=t=>'<p class="ok" role="status">'+h(t)+'</p>';
+
+let sb,me=null,D={c:[],e:[],p:[],y:[]},tab='',flt='all',openEq=null,ac=null,msg='',E='';
+const take=()=>{const m=msg;msg='';return m};
+const TABS={customer:[['buy','المشتريات'],['acc','كشف الحساب'],['eq','المعدات']],admin:[['add','مشتريات'],['pay','دفعات'],['cus','العملاء']]};
+const eqName=id=>{const e=D.e.find(x=>x.id===id);return e?e.name+(e.code?' ('+e.code+')':''):'بدون معدة'};
+const tot=p=>Number(p.qty)*Number(p.unit_price);
+const bal=c=>Number(c.opening_balance)+D.p.filter(p=>p.customer_id===c.id).reduce((s,p)=>s+tot(p),0)-D.y.filter(y=>y.customer_id===c.id).reduce((s,y)=>s+Number(y.amount),0);
+
+const pc=p=>`<div class="card"><div class="row"><span class="part">${h(p.part_name)}</span><span class="price">${money(tot(p))}</span></div>
+<div class="mute">الكمية ${f(p.qty)} × ${money(p.unit_price)}</div><div class="mute">${h(eqName(p.equipment_id))}</div>
+<div class="mute">${dt(p.purchase_date)} • فاتورة ${h(p.invoice_no)} • اشتراها ${h(p.buyer_name)}</div></div>`;
+const custSel=()=>`<label>العميل<select id="ac">${D.c.map(c=>`<option value="${c.id}"${c.id===ac?' selected':''}>${h(c.name)}</option>`).join('')}</select></label>`;
+const noCust='<p class="mute">أضف عميلًا أولًا من تبويب «العملاء».</p>';
+
+function login(){const m=E;E='';return `<div class="card login"><h2>تسجيل الدخول</h2>
+<label>البريد الإلكتروني<input id="em" type="email" autocomplete="username" dir="ltr"></label>
+<label>كلمة المرور<input id="pw" type="password" autocomplete="current-password" dir="ltr"></label>${m}
+<button class="btn" data-a="login">دخول</button></div>`}
+
+function buy(){
+  const chips=[['all','الكل'],...D.e.map(e=>[e.id,e.name])].map(([k,v])=>`<button class="chip" data-f="${k}" aria-pressed="${flt===k}">${h(v)}</button>`).join('');
+  const list=D.p.filter(p=>flt==='all'||p.equipment_id===flt);
+  return `<h2>مشتريات موظفي المشتريات</h2><div class="chips">${chips}</div>`+(list.length?list.map(pc).join(''):'<p class="mute">لا توجد مشتريات بعد.</p>');
+}
+function acc(){
+  const c=D.c[0];if(!c)return '';
+  const inv={};D.p.forEach(p=>{const v=inv[p.invoice_no]=inv[p.invoice_no]||{d:p.purchase_date,t:0};v.t+=tot(p);if(p.purchase_date<v.d)v.d=p.purchase_date});
+  const tx=[...(Number(c.opening_balance)?[{d:'',l:'رصيد سابق',a:Number(c.opening_balance)}]:[]),
+    ...Object.entries(inv).map(([k,v])=>({d:v.d,l:'فاتورة '+k,a:v.t})),
+    ...D.y.map(y=>({d:y.paid_on,l:y.method?'دفعة ('+y.method+')':'دفعة',a:-Number(y.amount)}))].sort((x,y)=>x.d.localeCompare(y.d));
+  let r=0;tx.forEach(t=>{r+=t.a;t.r=r});
+  return `<div class="bal"><div class="mute">المبلغ المستحق عليكم</div><div class="n">${money(r)}</div></div><h2>حركة الحساب</h2>`+
+  tx.slice().reverse().map(t=>`<div class="card"><div class="row"><span class="part">${h(t.l)}</span><span class="price ${t.a>0?'debit':'credit'}">${t.a>0?'+':'−'} ${money(Math.abs(t.a))}</span></div>
+  <div class="row mute"><span>${t.d?dt(t.d):'رصيد افتتاحي'}</span><span>الرصيد ${money(t.r)}</span></div></div>`).join('');
+}
+function eq(){
+  if(!D.e.length)return '<p class="mute">لا توجد معدات مسجلة بعد.</p>';
+  const tt=D.e.map(e=>D.p.filter(p=>p.equipment_id===e.id).reduce((s,p)=>s+tot(p),0)),max=Math.max(...tt,1);
+  return '<h2>استهلاك المعدات من قطع الغيار</h2>'+D.e.map((e,i)=>{
+    const ps=D.p.filter(p=>p.equipment_id===e.id),op=openEq===e.id;
+    return `<div class="card"><button class="eq-head" data-e="${e.id}" aria-expanded="${op}"><div class="row"><span class="part">${h(eqName(e.id))}</span><span class="price">${money(tt[i])}</span></div>
+    <div class="mute">${ps.length?f(ps.length)+' قطع • آخر تركيب '+dt(ps[0].purchase_date):'لا توجد قطع بعد'}</div><div class="bar"><i style="width:${tt[i]/max*100}%"></i></div></button>
+    ${op?`<div class="eq-parts">${ps.map(p=>`<div class="row"><span>${h(p.part_name)} <span class="mute">×${f(p.qty)}</span></span><span class="mute">${dt(p.purchase_date)}</span></div>`).join('')}</div>`:''}</div>`}).join('');
+}
+function add(){
+  if(!D.c.length)return noCust;
+  const es=D.e.filter(e=>e.customer_id===ac).map(e=>`<option value="${e.id}">${h(eqName(e.id))}</option>`).join('');
+  return `<div class="card login"><h2>إدخال مشتريات</h2>${custSel()}
+  <label>المعدة<select id="ae"><option value="">بدون معدة</option>${es}</select></label>
+  <label>أو معدة جديدة<input id="an" placeholder="اسم المعدة وكودها"></label>
+  <label>اسم القطعة<input id="ap"></label>
+  <label>الكمية<input id="aq" inputmode="decimal" value="1"></label>
+  <label>سعر الوحدة (ر.س)<input id="ar" inputmode="decimal"></label>
+  <label>رقم الفاتورة<input id="ai"></label>
+  <label>اسم موظف المشتريات<input id="ab"></label>
+  <label>التاريخ<input id="ad" type="date" value="${today()}"></label>
+  <div id="am">${take()}</div><button class="btn" data-a="addp">حفظ القطعة</button></div>
+  <h2>آخر مشتريات هذا العميل</h2>`+D.p.filter(p=>p.customer_id===ac).slice(0,5).map(pc).join('');
+}
+function pay(){
+  if(!D.c.length)return noCust;
+  const c=D.c.find(x=>x.id===ac);
+  return `<div class="card login"><h2>تسجيل دفعة</h2>${custSel()}<p class="mute">المستحق الآن: <b>${money(bal(c))}</b></p>
+  <label>المبلغ (ر.س)<input id="pa" inputmode="decimal"></label>
+  <label>طريقة الدفع<select id="pt"><option>نقدًا</option><option>تحويل بنكي</option><option>شيك</option></select></label>
+  <label>التاريخ<input id="pd" type="date" value="${today()}"></label>
+  <div id="am">${take()}</div><button class="btn" data-a="payp">تسجيل الدفعة</button></div>
+  <h2>آخر دفعات هذا العميل</h2>`+D.y.filter(y=>y.customer_id===ac).slice(0,5).map(y=>`<div class="card"><div class="row"><span class="part">دفعة ${h(y.method||'')}</span><span class="price credit">${money(y.amount)}</span></div><div class="mute">${dt(y.paid_on)}</div></div>`).join('');
+}
+function cus(){
+  return `<div class="card login"><h2>إضافة عميل</h2>
+  <label>اسم العميل أو الشركة<input id="cn"></label>
+  <label>رقم الجوال<input id="cp" inputmode="tel"></label>
+  <label>الرصيد السابق (ر.س)<input id="co" inputmode="decimal" value="0"></label>
+  <div id="am">${take()}</div><button class="btn" data-a="addc">حفظ العميل</button></div>
+  <h2>العملاء</h2>`+D.c.map(c=>`<div class="card"><div class="row"><span class="part">${h(c.name)}</span><span class="price ${bal(c)>0?'debit':''}">${money(bal(c))}</span></div><div class="mute">${h(c.phone||'')}</div></div>`).join('');
+}
+const VIEWS={buy,acc,eq,add,pay,cus};
+
+function draw(){
+  if(!me){$('nav').style.display='none';$('who').textContent='سجّل دخولك لمتابعة حسابك';$('view').innerHTML=login();return}
+  const tabs=TABS[me.role];if(!tabs.some(x=>x[0]===tab))tab=tabs[0][0];
+  $('who').innerHTML=h(me.role==='admin'?'لوحة إدارة مراس':(D.c[0]?D.c[0].name:''))+' <button class="out" data-a="out">خروج</button>';
+  $('nav').style.display='flex';
+  $('tabs').innerHTML=tabs.map(([k,v])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${v}</button>`).join('');
+  $('view').innerHTML=VIEWS[tab]();
+}
+async function refresh(){
+  const r=await Promise.all([sb.from('customers').select('*').order('name'),sb.from('equipment').select('*').order('name'),
+    sb.from('purchases').select('*').order('purchase_date',{ascending:false}),sb.from('payments').select('*').order('paid_on',{ascending:false})]);
+  const x=r.find(q=>q.error);if(x)throw x.error;
+  D={c:r[0].data,e:r[1].data,p:r[2].data,y:r[3].data};
+}
+async function load(){
+  const {data:{session}}=await sb.auth.getSession();
+  const {data:pr}=await sb.from('profiles').select('role,customer_id').eq('id',session.user.id).maybeSingle();
+  if(!pr){await sb.auth.signOut();me=null;E=bad('حسابك غير مفعّل بعد. تواصل مع مراس لقطع الغيار.');return draw()}
+  me=pr;await refresh();
+  if(!D.c.some(c=>c.id===ac))ac=D.c[0]?D.c[0].id:null;
+  draw();
+}
+async function run(btn,fn){btn.disabled=true;try{await fn()}catch(e){const el=$('am');if(el)el.innerHTML=bad(e.message||'حدث خطأ، حاول مرة أخرى.');else{E=bad(e.message||'حدث خطأ.');draw()}}finally{btn.disabled=false}}
+const say=m=>{const el=$('am');if(el)el.innerHTML=m};
+
+const ACT={
+  async login(){
+    const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+    if(error){E=bad('البريد الإلكتروني أو كلمة المرور غير صحيحة.');return draw()}
+    await load();
+  },
+  async out(){await sb.auth.signOut();me=null;D={c:[],e:[],p:[],y:[]};tab='';draw()},
+  async addp(){
+    const g=i=>$(i).value.trim(),part=g('ap'),qty=+nd(g('aq')),pr=g('ar'),price=+nd(pr),inv=g('ai'),by=g('ab'),d=g('ad'),nn=g('an');
+    if(!ac||!part||!(qty>0)||pr===''||!(price>=0)||!inv||!by||!d)return say(bad('أكمل كل الحقول: القطعة والكمية والسعر والفاتورة والموظف والتاريخ.'));
+    let eid=$('ae').value||null;
+    if(nn){const {data,error}=await sb.from('equipment').insert({customer_id:ac,name:nn}).select().single();if(error)throw error;eid=data.id}
+    const {error}=await sb.from('purchases').insert({customer_id:ac,equipment_id:eid,invoice_no:inv,part_name:part,qty,unit_price:price,buyer_name:by,purchase_date:d});
+    if(error)throw error;
+    await refresh();msg=good('تم حفظ '+part+' على فاتورة '+inv);draw();
+  },
+  async payp(){
+    const g=i=>$(i).value.trim(),amt=+nd(g('pa')),d=g('pd');
+    if(!ac||!(amt>0)||!d)return say(bad('أدخل مبلغ الدفعة وتاريخها.'));
+    const {error}=await sb.from('payments').insert({customer_id:ac,amount:amt,method:g('pt'),paid_on:d});
+    if(error)throw error;
+    await refresh();msg=good('تم تسجيل دفعة '+money(amt));draw();
+  },
+  async addc(){
+    const g=i=>$(i).value.trim(),name=g('cn'),open=+nd(g('co')||'0');
+    if(!name||isNaN(open))return say(bad('أدخل اسم العميل ورصيدًا صحيحًا.'));
+    const {data,error}=await sb.from('customers').insert({name,phone:g('cp')||null,opening_balance:open}).select().single();
+    if(error)throw error;
+    ac=data.id;await refresh();msg=good('تم حفظ العميل '+name);draw();
+  }
+};
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a],[data-t],[data-f],[data-e]');if(!t)return;const d=t.dataset;
+  if(d.t){tab=d.t;msg='';draw();scrollTo(0,0)}
+  else if(d.f){flt=d.f;draw()}
+  else if(d.e){openEq=openEq===d.e?null:d.e;draw()}
+  else if(d.a&&ACT[d.a])run(t,ACT[d.a]);
+});
+document.addEventListener('change',e=>{if(e.target.id==='ac'){ac=e.target.value;msg='';draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!me&&e.target.tagName==='INPUT'){const b=document.querySelector('[data-a=login]');if(b)b.click()}});
+
+if(!SUPABASE_URL.startsWith('http')){
+  $('view').innerHTML='<div class="card"><h2>الإعداد غير مكتمل</h2><p class="mute">افتح index.html وضع رابط مشروع Supabase والمفتاح العام في أول السكربت.</p></div>';
+}else{
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  sb.auth.getSession().then(({data})=>data.session?load().catch(()=>draw()):draw());
+}
+</script>
+</body>
+</html>
