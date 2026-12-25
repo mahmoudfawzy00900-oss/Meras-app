@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d2226">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مراس">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>مراس لقطع الغيار</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
 <style>
@@ -79,8 +84,10 @@ const today=()=>new Date().toISOString().slice(0,10);
 const bad=t=>'<p class="err" role="alert">'+h(t)+'</p>';
 const good=t=>'<p class="ok" role="status">'+h(t)+'</p>';
 
-let sb,me=null,D={c:[],e:[],p:[],y:[],pr:[],s:[],q:[]},tab='',flt='all',openEq=null,ac=null,msg='',E='',reg=false,lastEm='',cat='all',sq='',cart={},qnote='';
+let sb,me=null,D={c:[],e:[],p:[],y:[],pr:[],s:[],q:[]},tab='',flt='all',openEq=null,ac=null,msg='',E='',reg=false,lastEm='',dip=null,cat='all',sq='',cart={},qnote='';
 const take=()=>{const m=msg;msg='';return m};
+const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(!me)draw()});
 const TABS={customer:[['buy','المشتريات'],['acc','كشف الحساب'],['eq','المعدات'],['shop','السوق'],['quo','عروضي']],admin:[['add','مشتريات'],['pay','دفعات'],['cus','العملاء'],['prod','المنتجات'],['quo','العروض']]};
 const eqName=id=>{const e=D.e.find(x=>x.id===id);return e?e.name+(e.code?' ('+e.code+')':''):'بدون معدة'};
 const tot=p=>Number(p.qty)*Number(p.unit_price);
@@ -98,7 +105,9 @@ return `<div class="card login"><h2>${reg?'إنشاء حساب جديد':'تسج
 <label>كلمة المرور<input id="pw" type="password" autocomplete="${reg?'new-password':'current-password'}" dir="ltr"></label>
 ${reg?'<label>تأكيد كلمة المرور<input id="pw2" type="password" autocomplete="new-password" dir="ltr"></label><p class="mute">بعد إنشاء الحساب يربطه المحل ببياناتك، ثم تظهر لك مشترياتك وكشف حسابك.</p>':''}${m}
 <button class="btn" data-a="${reg?'signup':'login'}">${reg?'إنشاء الحساب':'دخول'}</button>
-<p style="text-align:center;margin:14px 0 0"><button class="out lnk" data-a="mode">${reg?'لديّ حساب بالفعل':'إنشاء حساب جديد'}</button></p></div>`}
+<p style="text-align:center;margin:14px 0 0"><button class="out lnk" data-a="mode">${reg?'لديّ حساب بالفعل':'إنشاء حساب جديد'}</button></p></div>
+${!standalone&&dip?'<button class="btn" style="margin-top:12px;background:var(--bar);color:var(--bar-ink)" data-a="install">تثبيت التطبيق على الموبايل</button>':''}
+${!standalone&&isIos?'<p class="mute" style="text-align:center;margin-top:12px">للتثبيت على آيفون: اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية».</p>':''}`}
 const pending=()=>`<div class="card"><h2>حسابك قيد المراجعة</h2><p class="mute">تم إنشاء حسابك (${h(me.email||'')}). سيربطه مراس لقطع الغيار ببياناتك قريبًا.</p><button class="btn" data-a="refreshme">تحديث الحالة</button></div>`;
 function req(){
   if(!D.pr.length)return '';
@@ -259,6 +268,7 @@ async function run(btn,fn){btn.disabled=true;try{await fn(btn)}catch(e){const el
 const say=m=>{const el=$('am');if(el)el.innerHTML=m};
 
 const ACT={
+  async install(){if(!dip)return;dip.prompt();await dip.userChoice;dip=null;draw()},
   async addprod(){
     const g=i=>$(i).value.trim(),name=g('pn');
     if(!name)return say(bad('أدخل اسم المنتج.'));
